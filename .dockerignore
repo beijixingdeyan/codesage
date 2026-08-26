@@ -1,0 +1,10 @@
+.git
+.tools
+bin
+dist
+coverage.out
+coverage.html
+bench.txt
+*.snapshot
+*.journal
+plugins/example/bin

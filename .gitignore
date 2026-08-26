@@ -1,0 +1,31 @@
+# ---- Task requirements & local planning files (never push) ----
+golang_project_prompt.txt
+
+# ---- Local toolchains (kept inside the workspace, never committed) ----
+.tools/
+
+# ---- Build output ----
+/bin/
+/dist/
+/coverage*.out
+/coverage*.html
+*.test
+*.exe
+*.so
+*.dylib
+
+# ---- Editor / OS cruft ----
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ---- Runtime artifacts ----
+*.snapshot
+*.journal
+codesage.json
+.null-ls/
+/.codesage/
+bench.txt

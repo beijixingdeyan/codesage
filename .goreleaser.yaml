@@ -1,0 +1,108 @@
+# codesage release automation — https://goreleaser.com
+version: 2
+
+project_name: codesage
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: codesage
+    main: ./cmd/codesage
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w
+      - -X github.com/codesage/codesage/internal/version.Version={{.Version}}
+      - -X github.com/codesage/codesage/internal/version.Commit={{.ShortCommit}}
+    goos:
+      - linux
+      - darwin
+      - windows
+      - freebsd
+    goarch:
+      - amd64
+      - arm64
+      - arm
+    goarm:
+      - "6"
+      - "7"
+    ignore:
+      - goos: darwin
+        goarch: arm
+      - goos: windows
+        goarch: arm
+      - goos: freebsd
+        goarch: arm64
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_
+      {{- if eq .Os "darwin" }}macos{{ else }}{{ .Os }}{{ end }}_
+      {{- if eq .Arch "amd64" }}x86_64{{ else }}{{ if eq .Arch "386" }}i386{{ else }}{{ .Arch }}{{ end }}{{ end }}
+    files:
+      - README.md
+      - LICENSE
+      - docs/quickstart.md
+
+checksum:
+  name_template: 'checksums.txt'
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - '^docs:'
+      - '^test:'
+      - '^chore:'
+      - Merge pull request
+
+# Signing: enable by supplying cosign keys in the releasing environment.
+# sign:
+#   artifacts: checksum
+#   cmd: cosign
+#   env:
+#     - COSIGN_EXPERIMENTAL=1
+#   args:
+#     - sign-blob
+#     - --key=${COSIGN_KEY}
+#     - "${artifact}"
+
+# Homebrew tap — publish formula to your own tap repo.
+brews:
+  - name: codesage
+    repository:
+      owner: codesage
+      name: homebrew-tap
+    commit_author:
+      name: goreleaserbot
+      email: bot@codesage.dev
+    homepage: https://github.com/codesage/codesage
+    description: "Zero-dependency codebase intelligence engine for humans and AI agents."
+    install: |
+      bin.install "codesage"
+
+# Scoop manifest — publish to a scoop bucket.
+scoop:
+  repository:
+    owner: codesage
+    name: scoop-bucket
+  commit_author:
+    name: goreleaserbot
+    email: bot@codesage.dev
+  homepage: https://github.com/codesage/codesage
+  description: "Zero-dependency codebase intelligence engine for humans and AI agents."
+
+release:
+  footer: |
+    ## Support
+    Found a bug? [Open an issue](https://github.com/codesage/codesage/issues/new).
+    Star the repo if codesage makes your daily coding better ⭐

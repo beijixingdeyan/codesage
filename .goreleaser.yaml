@@ -1,4 +1,4 @@
-# codesage release automation — https://goreleaser.com
+# codesage release automation - https://goreleaser.com
 version: 2
 
 project_name: codesage
@@ -76,7 +76,7 @@ changelog:
 #     - --key=${COSIGN_KEY}
 #     - "${artifact}"
 
-# Homebrew tap — publish formula to your own tap repo.
+# Homebrew tap - publish formula to your own tap repo.
 brews:
   - name: codesage
     repository:
@@ -90,7 +90,7 @@ brews:
     install: |
       bin.install "codesage"
 
-# Scoop manifest — publish to a scoop bucket.
+# Scoop manifest - publish to a scoop bucket.
 scoop:
   repository:
     owner: codesage
@@ -105,4 +105,4 @@ release:
   footer: |
     ## Support
     Found a bug? [Open an issue](https://github.com/codesage/codesage/issues/new).
-    Star the repo if codesage makes your daily coding better ⭐
+    Star the repo if codesage makes your daily coding better.

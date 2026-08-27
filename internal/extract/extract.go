@@ -74,6 +74,9 @@ func (r *Registry) Languages() []lang.Lang {
 
 // ExtractOne detects the language of path and extracts symbols from data.
 // Unsupported languages return a nil, nil result (skipped, not an error).
+// A UTF-8 byte-order mark is stripped first: BOM-prefixed files (a common
+// "UTF-8 with BOM" save from Windows editors) would otherwise break the
+// first-declaration match in heuristic scanners and make Go's parser fail.
 func (r *Registry) ExtractOne(path string, data []byte) (*symtab.Result, error) {
 	l := lang.Detect(path, firstBytes(data, 200))
 	if !lang.IsKnown(l) {
@@ -83,7 +86,15 @@ func (r *Registry) ExtractOne(path string, data []byte) (*symtab.Result, error) 
 	if !ok {
 		return nil, nil
 	}
-	return sc.Extract(path, data)
+	return sc.Extract(path, stripBOM(data))
+}
+
+// stripBOM removes a leading UTF-8 byte-order mark, if present.
+func stripBOM(data []byte) []byte {
+	if bytes.HasPrefix(data, []byte{0xEF, 0xBB, 0xBF}) {
+		return data[3:]
+	}
+	return data
 }
 
 func firstBytes(data []byte, n int) []byte {

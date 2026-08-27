@@ -194,3 +194,14 @@ func TestGraphResolvesLiteralID(t *testing.T) {
 		t.Errorf("literal-id callers missing Run: %+v", got.Callers)
 	}
 }
+
+// TestFaviconSilent checks /favicon.ico answers 204 (the page already
+// ships an inline data-URL icon) instead of a noisy 404.
+func TestFaviconSilent(t *testing.T) {
+	eng := newTestEngine(t)
+	h := New(eng, nil).Handler()
+	rr := doReq(t, h, "GET", "/favicon.ico", nil)
+	if rr.Code != http.StatusNoContent {
+		t.Fatalf("GET /favicon.ico: %d, want 204", rr.Code)
+	}
+}

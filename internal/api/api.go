@@ -53,6 +53,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/index", s.handleIndex)
 	mux.HandleFunc("GET /v1/events", s.handleEvents)
 	mux.HandleFunc("GET /v1/file/{path...}", s.handleFile)
+	// The UI ships an inline data-URL favicon, so /favicon.ico only occurs
+	// for bookmarks/legacy clients; answer 204 instead of a noisy 404.
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
 	// exact-root catch-all so unmatched paths fall through to 404/405;
 	// GET / serves the embedded Web UI (JSON when the client asks for it)
 	mux.HandleFunc("GET /{$}", s.handleRoot)

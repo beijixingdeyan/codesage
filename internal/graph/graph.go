@@ -98,6 +98,14 @@ func (g *Graph) FileCount() int {
 	return len(g.files)
 }
 
+// Has reports whether a node with the exact id exists in the graph.
+func (g *Graph) Has(id string) bool {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	_, ok := g.nodes[id]
+	return ok
+}
+
 // AddFile records or replaces a file entry.
 func (g *Graph) AddFile(fi *symtab.FileInfo) {
 	g.mu.Lock()

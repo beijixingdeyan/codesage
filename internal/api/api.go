@@ -92,7 +92,9 @@ func requestID(r *http.Request) string {
 	return fmt.Sprintf("%d", time.Now().UnixNano()%1_000_000)
 }
 
-// statusWriter captures the response status code.
+// statusWriter captures the response status code and passes through
+// streaming support (http.Flusher) so SSE/streaming handlers keep working
+// through the middleware.
 type statusWriter struct {
 	http.ResponseWriter
 	status int
@@ -101,6 +103,13 @@ type statusWriter struct {
 func (w *statusWriter) WriteHeader(code int) {
 	w.status = code
 	w.ResponseWriter.WriteHeader(code)
+}
+
+// Flush implements http.Flusher by delegating to the underlying writer.
+func (w *statusWriter) Flush() {
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
 }
 
 // -- helpers ----------------------------------------------------------
@@ -196,10 +205,14 @@ func (s *Server) handleCallees(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// resolveGraphID maps the path name to a graph node id (fallback: best search
-// hit), mirroring the CLI's `codesage graph` behavior.
+// resolveGraphID maps the path name to a graph node id: a literal node id
+// is used verbatim, otherwise the best search hit is used (mirroring the
+// CLI's `codesage graph` behavior).
 func (s *Server) resolveGraphID(r *http.Request) string {
 	name := r.PathValue("id")
+	if s.eng.Graph.Has(name) {
+		return name
+	}
 	if syms := s.eng.Symbol(name); len(syms) > 0 {
 		return syms[0].ID
 	}
@@ -289,11 +302,11 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
-	flusher, ok := w.(http.Flusher)
-	if !ok {
+	if _, ok := w.(http.Flusher); !ok {
 		s.hErr(w, http.StatusNotImplemented, "streaming not supported")
 		return
 	}
+	rc := http.NewResponseController(w)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
@@ -301,7 +314,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 
 	// Initial snapshot event so clients connect to fresh state.
 	fmt.Fprintf(w, "event: hello\ndata: {\"symbols\":%d}\n\n", s.eng.Graph.Len())
-	flusher.Flush()
+	_ = rc.Flush()
 
 	events := s.eng.Events()
 	for {
@@ -314,7 +327,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", ev.Type, data)
-			flusher.Flush()
+			_ = rc.Flush()
 		}
 	}
 }

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -132,5 +133,64 @@ func TestFileSymbols(t *testing.T) {
 	}
 	if empty.Count != 0 {
 		t.Fatalf("expected empty symbol list, got count=%d", empty.Count)
+	}
+}
+
+// flushRecorder records flush calls and is otherwise an ordinary recorder.
+type flushRecorder struct {
+	*httptest.ResponseRecorder
+	flushed *bool
+}
+
+func (f *flushRecorder) Flush() { *f.flushed = true }
+
+// TestStatusWriterFlushPassesThrough guards the SSE regressions: the
+// middleware statusWriter must not swallow http.Flusher, or real-serve
+// /v1/events would answer 501.
+func TestStatusWriterFlushPassesThrough(t *testing.T) {
+	flushed := false
+	inner := &flushRecorder{ResponseRecorder: httptest.NewRecorder(), flushed: &flushed}
+	sw := &statusWriter{ResponseWriter: inner, status: 200}
+	if _, ok := interface{}(sw).(http.Flusher); !ok {
+		t.Fatal("statusWriter must implement http.Flusher")
+	}
+	sw.Flush()
+	if !flushed {
+		t.Fatal("Flush did not reach the underlying writer")
+	}
+}
+
+// TestGraphResolvesLiteralID ensures that a graph call passing a literal
+// node id (containing "|" and path characters) uses it verbatim instead of
+// fuzzy-searching a symbol of the same name elsewhere.
+func TestGraphResolvesLiteralID(t *testing.T) {
+	eng := newTestEngine(t)
+	h := New(eng, nil).Handler()
+
+	// a.go is "package a\n// Do works.\nfunc Do(x int) int { return x + 1 }"
+	const id = "a.go|3|Do"
+	rr := doReq(t, h, "GET", "/v1/graph/a.go%7C3%7CDo/callers?depth=1", nil)
+	if rr.Code != 200 {
+		t.Fatalf("GET callers by literal id: %d %s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		Name    string          `json:"name"`
+		Callers []symtab.Symbol `json:"callers"`
+	}
+	if err := json.Unmarshal([]byte(rr.Body.String()), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != id {
+		t.Fatalf("name = %q, want the literal id %q", got.Name, id)
+	}
+	// b.go's Run calls Do(1), so the literal-id callers must include it.
+	foundRun := false
+	for _, c := range got.Callers {
+		if c.Name == "Run" {
+			foundRun = true
+		}
+	}
+	if !foundRun {
+		t.Errorf("literal-id callers missing Run: %+v", got.Callers)
 	}
 }

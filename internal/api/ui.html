@@ -123,7 +123,7 @@ footer{color:var(--muted);font-size:12px;padding:16px 20px;border-top:1px solid 
   <div class="panel active" id="tab-search">
     <div class="card">
       <div class="search-bar">
-        <input type="text" id="q" placeholder="输入符号名，如 AddSymbol / graph / 可以用 CamelCase、前缀或模糊匹配…" autofocus>
+        <input type="text" id="q" placeholder="输入符号名，如 AddSymbol / graph / 可以用 CamelCase、前缀或模糊匹配…">
         <button class="primary" id="searchBtn">搜索</button>
       </div>
       <div id="searchMeta" class="muted" style="font-size:12.5px"></div>
@@ -306,6 +306,7 @@ async function doSearch(){
 }
 
 async function loadSymbol(h, searchTerm){
+  if(!h || !h.name) return;
   const detail = $("#detailCard");
   detail.classList.remove("hidden");
   $("#dName").textContent = h.name;
@@ -377,7 +378,7 @@ async function runGraph(){
   await buildNeighborhood(q);
 }
 
-async function buildNeighborhood(idOrName, fromId){
+async function buildNeighborhood(idOrName){
   focusId = null;
   db.nodes = {}; db.edges = [];
   const depth = parseInt($("#gDepth").value, 10);
@@ -385,36 +386,37 @@ async function buildNeighborhood(idOrName, fromId){
   const rect = $("#gRect").value;
   if(rect === "callers" || rect === "both") dirs.push("callers");
   if(rect === "callees" || rect === "both") dirs.push("callees");
+  if(dirs.length === 0) return;
 
-  let focus = { ID: idOrName, Name: idOrName };
-  try{
-    const qres = await api("/v1/graph/" + encodeURIComponent(idOrName) + "/callers?depth=1");
-    if(qres && qres.name && (qres.callers || []).length >= 0){
-      // resolve focus via /v1/symbol
-      const name = String(idOrName).split("|").pop();
-      try{
-        const sym = await api("/v1/symbol/" + encodeURIComponent(name));
-        if(sym.symbols && sym.symbols.length){
-          const hit = sym.symbols.find(s => s.ID === idOrName) || sym.symbols[0];
-          focus = hit;
-        }
-      }catch(e){}
-      focusId = focus.ID;
-      db.nodes[focus.ID] = focus;
-      for(const d of dirs){
-        try{
-          const r = await api("/v1/graph/" + encodeURIComponent(idOrName) + "/" + d + "?depth=" + depth);
-          const list = r[d] || [];
-          list.forEach(n => {
-            if(!db.nodes[n.ID]) db.nodes[n.ID] = n;
-            if(d === "callers") db.edges.push({from:n.ID, to:focus.ID});
-            else db.edges.push({from:focus.ID, to:n.ID});
-          });
-        }catch(e){}
+  // Resolve the focus: a literal node id (contains "|") is used verbatim;
+  // a plain name is resolved through /v1/symbol (404-tolerant) so package/
+  // import symbols with spaces or slashes degrade gracefully.
+  const isId = String(idOrName).includes("|");
+  let focus = { ID: String(idOrName), Name: isId ? String(idOrName).split("|").pop() : String(idOrName), Kind:"", Lang:"", File:"", Line:0 };
+  if(!isId){
+    try{
+      const sym = await api("/v1/symbol/" + encodeURIComponent(idOrName));
+      if(sym.symbols && sym.symbols.length){
+        const s0 = sym.symbols[0];
+        focus = { ID: s0.ID, Name: s0.Name, Kind: s0.Kind, Lang: s0.Lang, File: s0.File, Line: s0.Line };
       }
-    }
-  }catch(e){}
+    }catch(e){}
+  }
+  focusId = focus.ID;
+  db.nodes[focus.ID] = focus;
 
+  for(const d of dirs){
+    try{
+      const r = await api("/v1/graph/" + encodeURIComponent(focus.ID) + "/" + d + "?depth=" + depth);
+      const list = r[d] || [];
+      list.forEach(n => {
+        if(!n || !n.ID) return;
+        if(!db.nodes[n.ID]) db.nodes[n.ID] = n;
+        if(d === "callers") db.edges.push({from:n.ID, to:focus.ID});
+        else db.edges.push({from:focus.ID, to:n.ID});
+      });
+    }catch(e){}
+  }
   if(Object.keys(db.nodes).length === 0){
     $("#gEmpty").classList.remove("hidden");
     $("#gMount").classList.add("hidden");
@@ -424,14 +426,19 @@ async function buildNeighborhood(idOrName, fromId){
   const mount = $("#gMount");
   mount.classList.remove("hidden");
   mount.innerHTML = "";
-  renderNeighborhood(mount, db.nodes, db.edges, focusId, fromId || null);
+  renderNeighborhood(mount, db.nodes, db.edges, focusId);
 }
 
 function renderNeighborhood(mount, nodes, edges, fid){
   const N = Object.values(nodes);
   const W = 170, H = 34, GX = 90, GY = 10, PAD = 14;
   const left = edges.filter(e => e.to === fid), right = edges.filter(e => e.from === fid);
-  const cols = [ {label:"调用者", items:left}, {label:"焦点", items:[nodes[fid]]}, {label:"被调用者", items:right} ];
+  const fnode = nodes[fid] || null;
+  const cols = [
+    {label:"调用者", items:left},
+    {label:"焦点", items: fnode ? [fnode] : []},
+    {label:"被调用者", items:right}
+  ];
   const colW = W + 30;
   const colX = c => PAD + c * colW;
   const rows = Math.max(1, ...cols.map(c => c.items.length));
@@ -451,7 +458,7 @@ function renderNeighborhood(mount, nodes, edges, fid){
     const f = nodes[e.from], t = nodes[e.to];
     if(!f || !t) return;
     const cf = findCol(cols, e.from), ct = findCol(cols, e.to);
-    const fy = rowY(cf, f, cols), ty = rowY(ct, t, cols);
+    const fy = rowY(cols[cf], f, cols), ty = rowY(cols[ct], t, cols);
     const x1 = colX(cf) + W, y1 = fy + H/2;
     const x2 = colX(ct), y2 = ty + H/2;
     const path = document.createElementNS(svgNS, "path");
@@ -508,10 +515,11 @@ function renderNeighborhood(mount, nodes, edges, fid){
   mount.appendChild(svg);
 }
 function findCol(cols, id){
-  for(let i=0;i<cols.length;i++) if(cols[i].items.some(n => n.ID === id)) return i;
+  for(let i=0;i<cols.length;i++) if(cols[i].items.some(n => n && n.ID === id)) return i;
   return 0;
 }
 function rowY(col, node, cols){
+  if(!col || !node) return 0;
   const idx = col.items.indexOf(node);
   return (idx < 0 ? 0 : idx) * (34 + 10);
 }

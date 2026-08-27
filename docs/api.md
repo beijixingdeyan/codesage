@@ -1,10 +1,22 @@
 # HTTP API v1
 
-`codesage serve` (default `127.0.0.1:8787`) exposes the v1 API. Every
-response is JSON; errors use `{"error": "...", "request": "<rid>"}` with a
-non-2xx status. Requests get a `X-Request-ID` header and are logged.
+`codesage serve` (default `127.0.0.1:8787`) exposes the v1 API plus the
+**embedded web UI** at `GET /`. Every API response is JSON; errors use
+`{"error": "...", "request": "<rid>"}` with a non-2xx status. Requests get
+a `X-Request-ID` header and are logged. The UI is a single self-contained
+HTML page (no external assets) that talks only to this API.
 
 ## Endpoints
+
+### `GET /`
+The embedded web UI: search, interactive call-graph neighborhood view,
+file browser, statistics, one-click re-index. Clients sending
+`Accept: application/json` receive the machine-readable service
+descriptor instead:
+```json
+{"service": "codesage", "version": "dev", "api": "/v1",
+ "endpoints": ["/v1/health", "/v1/query", "..."]}
+```
 
 ### `GET /v1/health`
 ```json
@@ -69,6 +81,14 @@ Files whose import set includes the given module/package name.
 Paginated file metadata (pagination caps: 1–1000 per page).
 ```json
 {"total": 320, "page": 1, "per": 200, "files": [ {"path": "a.go", "lang": "go", ...} ]}
+```
+
+### `GET /v1/file/{path}`
+Every symbol of one indexed file (the path may contain slashes and is
+matched verbatim against the symbol's `File` field). Missing files return
+an empty list, not an error.
+```json
+{"path": "cmd/main.go", "count": 12, "symbols": [ {"ID": "...", "Name": "Run", "Kind": "func", ...} ]}
 ```
 
 ### `GET /v1/jobs`

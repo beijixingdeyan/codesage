@@ -52,7 +52,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/files", s.handleFiles)
 	mux.HandleFunc("POST /v1/index", s.handleIndex)
 	mux.HandleFunc("GET /v1/events", s.handleEvents)
-	// exact-root catch-all so unmatched paths fall through to 404/405
+	mux.HandleFunc("GET /v1/file/{path...}", s.handleFile)
+	// exact-root catch-all so unmatched paths fall through to 404/405;
+	// GET / serves the embedded Web UI (JSON when the client asks for it)
 	mux.HandleFunc("GET /{$}", s.handleRoot)
 
 	return s.middleware(mux)
@@ -114,15 +116,6 @@ func (s *Server) hErr(w http.ResponseWriter, code int, msg string) {
 }
 
 // -- handlers ---------------------------------------------------------
-
-func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{
-		"service":   "codesage",
-		"version":   version.VersionNumber(),
-		"api":       "/v1",
-		"endpoints": []string{"/v1/health", "/v1/stats", "/v1/query", "/v1/symbol/{name}", "/v1/index", "/v1/events"},
-	})
-}
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{

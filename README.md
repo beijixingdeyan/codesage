@@ -64,7 +64,7 @@ codesage index [dir]            build/refresh the knowledge graph
 codesage query "term"           ranked search over symbols
 codesage graph <symbol>         callers / callees traversal (--callers, --depth N)
 codesage watch [dir]            live re-indexing on file changes
-codesage serve                  HTTP API v1 for agents & editors
+codesage serve                  HTTP API v1 + embedded web UI on :8787
 codesage export --format X      graph dumps: json | dot | mermaid | csv
 codesage stats                  index statistics
 codesage plugins --load x.so    load Go plugins (scanners/hooks)
@@ -79,19 +79,42 @@ Environment: `CODESAGE_ROOT`, `CODESAGE_ADDR`, `CODESAGE_WORKERS`,
 `CODESAGE_SNAPSHOT_DIR`, `CODESAGE_POLL_INTERVAL`, `CODESAGE_EXCLUDE`,
 `CODESAGE_LOG_LEVEL`, `CODESAGE_PLUGINS`, `CODESAGE_IGNORE_FILE`.
 
+## Web UI
+
+`codesage serve` also hosts a **self-contained web UI** at the root URL —
+no external assets, no CDN, no build step. Open `http://127.0.0.1:8787/`
+in a browser to:
+
+- **搜索** — ranked symbol search with a click-through detail panel
+  (kind, scope, doc comment, exact file/line, callers & callees lists)
+- **邻域图** — an interactive SVG call graph: callers on the left, the
+  focused symbol in the center, callees on the right; click any node to
+  make it the new focus and keep browsing
+- **文件** — browse all indexed files (filter by path/language), click a
+  file to list its symbols, click a symbol to jump into the graph
+- **统计** — live metrics: symbol counts, kind/language distribution
+  bars, top imports
+- **重新索引** — one-click re-index with job progress polling
+
+The UI talks only to the versioned API, so anything it can do, an agent
+or script can do too. Clients that request `Accept: application/json`
+still get the machine-readable service descriptor at `/`.
+
 ## HTTP API (v1)
 
-`codesage serve` starts a JSON API with request logging, request IDs, and
-graceful shutdown. Highlights:
+`codesage serve` starts a JSON API (plus the web UI) with request
+logging, request IDs, and graceful shutdown. Highlights:
 
 | Endpoint | Purpose |
 | --- | --- |
+| `GET /` | embedded web UI (JSON descriptor for `Accept: application/json`) |
 | `GET /v1/health` | liveness + symbol count |
 | `GET /v1/query?q=term&limit=20` | ranked search |
 | `GET /v1/suggest?q=pre` | completion suggestions |
 | `GET /v1/symbol/{name}` | every symbol by name |
 | `GET /v1/graph/{id}/callers|callees?depth=2` | graph traversal |
 | `GET /v1/importers?name=pkg` | files importing a package |
+| `GET /v1/files`, `GET /v1/file/{path}` | file listing, per-file symbols |
 | `POST /v1/index` | trigger a re-index (async, status 202) |
 | `GET /v1/events` | SSE stream of index events |
 | `GET /v1/stats`, `GET /v1/jobs` | status |

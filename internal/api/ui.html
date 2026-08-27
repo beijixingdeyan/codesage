@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>codesage — 代码库智能引擎</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel2:#1c2128; --border:#30363d;
+  --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --accent2:#3fb950;
+  --warn:#d29922; --danger:#f85149; --radius:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+header{position:sticky;top:0;z-index:10;background:rgba(13,17,23,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{font-weight:700;font-size:17px;letter-spacing:.3px}
+.logo b{color:var(--accent)}
+.badge{font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--border);color:var(--muted)}
+.badge.ok{color:var(--accent2);border-color:rgba(63,185,80,.5);background:rgba(63,185,80,.08)}
+.badge.warn{color:var(--warn);border-color:rgba(210,153,34,.5)}
+.spacer{flex:1}
+button{cursor:pointer;border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:var(--radius);padding:6px 14px;font-size:13px;transition:.15s}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#0d1117;font-weight:600}
+button.primary:hover{filter:brightness(1.1);color:#0d1117}
+button:disabled{opacity:.5;cursor:not-allowed}
+nav{display:flex;gap:4px;padding:10px 20px 0;flex-wrap:wrap}
+.tab{padding:8px 16px;border-radius:var(--radius) var(--radius) 0 0;border:1px solid transparent;color:var(--muted);cursor:pointer;font-size:14px}
+.tab:hover{color:var(--text)}
+.tab.active{background:var(--panel);border-color:var(--border);color:var(--text);border-bottom-color:var(--panel);font-weight:600}
+main{padding:16px 20px 60px;max-width:1280px;margin:0 auto}
+.panel{display:none}
+.panel.active{display:block}
+.hidden{display:none!important}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.card h3{font-size:14px;color:var(--muted);margin-bottom:10px;font-weight:600;text-transform:none}
+input[type=text],select{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius);padding:8px 12px;font-size:14px;outline:none}
+input[type=text]:focus,select:focus{border-color:var(--accent)}
+input[type=range]{accent-color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid #21262d;white-space:nowrap}
+tr.clickable{cursor:pointer}
+tr.clickable:hover{background:var(--panel2)}
+.mono{font-family:"SFMono-Regular",Consolas,"Cascadia Mono",monospace;font-size:12.5px}
+.kind{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11.5px;font-weight:600;letter-spacing:.3px}
+.func{background:rgba(88,166,255,.15);color:#79c0ff}
+.method{background:rgba(188,132,255,.15);color:#d2a8ff}
+.struct{background:rgba(63,185,80,.15);color:#7ee787}
+.class{background:rgba(63,185,80,.15);color:#7ee787}
+.interface{background:rgba(255,140,160,.15);color:#ffa8b8}
+.enum{background:rgba(210,153,34,.15);color:#e3b341}
+.const{background:rgba(210,153,34,.15);color:#e3b341}
+.import{background:rgba(139,148,158,.2);color:#8b949e}
+.package{background:rgba(139,148,158,.2);color:#b1bac4}
+.var{background:rgba(139,148,158,.15);color:#b1bac4}
+.field{background:rgba(139,148,158,.15);color:#b1bac4}
+.macro{background:rgba(248,81,73,.15);color:#ff7b72}
+.type{background:rgba(139,148,158,.15);color:#b1bac4}
+.lang-pill{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;background:rgba(88,166,255,.12);color:#79c0ff;margin-left:6px}
+.muted{color:var(--muted)}
+.score{color:var(--muted);font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);padding:20px;text-align:center}
+.detail-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.detail-grid .kv{background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:8px 10px}
+.detail-grid .kv .k{font-size:11px;color:var(--muted)}
+.detail-grid .kv .v{font-size:13px;margin-top:2px}
+.doc{background:rgba(63,185,80,.06);border-left:3px solid var(--accent2);padding:10px 12px;border-radius:0 6px 6px 0;margin-top:10px;font-size:13px}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:13px}
+.bar-row .label{width:110px;color:var(--muted);text-align:right;flex:none}
+.bar-row .track{flex:1;background:var(--panel2);border-radius:4px;height:16px;overflow:hidden}
+.bar-row .fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),#388bfd)}
+.bar-row .val{width:44px;color:var(--muted);font-variant-numeric:tabular-nums}
+.stats-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.stat-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+.stat-card .num{font-size:26px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.stat-card .lbl{font-size:12px;color:var(--muted);margin-top:2px}
+.imports{columns:2;column-gap:24px}
+.imports li{list-style:none;padding:4px 0;border-bottom:1px dashed #21262d;font-size:13px;break-inside:avoid}
+.imports .cnt{color:var(--accent);float:right}
+.svg-wrap{overflow:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--panel)}
+svg text{font-family:"SFMono-Regular",Consolas,monospace;font-size:11px}
+.node-rect{fill:var(--panel2);stroke:var(--border);stroke-width:1;rx:6}
+.node-rect:hover{stroke:var(--accent)}
+.node-rect.focus{stroke:var(--accent2);stroke-width:2}
+.edge{stroke:var(--muted);stroke-width:1.2;fill:none;opacity:.75}
+.breadcrumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
+.breadcrumb .crumb{cursor:pointer;color:var(--accent)}
+.breadcrumb .crumb:hover{text-decoration:underline}
+.breadcrumb .sep{color:var(--muted)}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--panel2);border:1px solid var(--border);border-left:3px solid var(--accent2);border-radius:6px;padding:10px 16px;font-size:13px;z-index:99;box-shadow:0 4px 20px rgba(0,0,0,.4);display:none}
+.search-bar{display:flex;gap:8px;margin-bottom:14px}
+.search-bar input{flex:1}
+#spin{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+footer{color:var(--muted);font-size:12px;padding:16px 20px;border-top:1px solid var(--border);text-align:center}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">codesage <b>⚡</b></div>
+  <span id="health" class="badge">连接中…</span>
+  <span class="badge">文件 <b id="fileCount">—</b></span>
+  <span class="badge">符号 <b id="symCount">—</b></span>
+  <span class="badge" id="vers">—</span>
+  <span class="spacer"></span>
+  <button id="reindexBtn">↻ 重新索引</button>
+</header>
+
+<nav>
+  <div class="tab active" data-tab="search">🔍 搜索</div>
+  <div class="tab" data-tab="graph">🕸 邻域图</div>
+  <div class="tab" data-tab="files">📁 文件</div>
+  <div class="tab" data-tab="stats">📊 统计</div>
+</nav>
+
+<main>
+
+  <!-- ============ 搜索 ============ -->
+  <div class="panel active" id="tab-search">
+    <div class="card">
+      <div class="search-bar">
+        <input type="text" id="q" placeholder="输入符号名，如 AddSymbol / graph / 可以用 CamelCase、前缀或模糊匹配…" autofocus>
+        <button class="primary" id="searchBtn">搜索</button>
+      </div>
+      <div id="searchMeta" class="muted" style="font-size:12.5px"></div>
+    </div>
+    <div class="card hidden" id="resultCard">
+      <table>
+        <thead><tr><th>#</th><th>符号</th><th>类型</th><th>语言</th><th>位置</th><th>匹配</th><th style="text-align:right">得分</th></tr></thead>
+        <tbody id="resultBody"></tbody>
+      </table>
+    </div>
+    <div class="card hidden" id="detailCard">
+      <div id="detailMeta" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <span style="font-size:16px;font-weight:700" id="dName"></span>
+        <span id="dKind"></span>
+        <span class="lang-pill" id="dLang"></span>
+        <span class="muted mono" id="dLoc"></span>
+        <span class="spacer" style="flex:1"></span>
+        <button id="toGraphBtn">↗ 查看邻域图</button>
+      </div>
+      <div id="dDoc" class="doc hidden"></div>
+      <div class="detail-grid" id="dGrid"></div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:14px">
+        <div style="flex:1;min-width:300px">
+          <h3 class="muted" style="font-size:12.5px;margin-bottom:6px">⬆ 谁调用了它 (callers · 深度2)</h3>
+          <table id="dCallers"><tbody></tbody></table>
+        </div>
+        <div style="flex:1;min-width:300px">
+          <h3 class="muted" style="font-size:12.5px;margin-bottom:6px">⬇ 它调用了谁 (callees · 深度2)</h3>
+          <table id="dCallees"><tbody></tbody></table>
+        </div>
+      </div>
+      <div id="dEmpty" class="empty hidden">该符号没有调用关系记录（可能是类型、字段或未解析调用）。</div>
+    </div>
+  </div>
+
+  <!-- ============ 邻域图 ============ -->
+  <div class="panel" id="tab-graph">
+    <div class="card">
+      <div class="search-bar">
+        <input type="text" id="gq" placeholder="输入符号名或 ID 作为焦点，如 AddSymbol 或 internal/graph/graph.go|138|AddSymbol">
+        <select id="gRect"></select>
+        <button class="primary" id="graphBtn">渲染邻域图</button>
+      </div>
+      <div style="font-size:12.5px;color:var(--muted)">
+        深度：<input type="range" id="gDepth" min="1" max="3" value="1" style="vertical-align:middle">
+        <span id="gDepthLabel">1</span>
+      </div>
+      <div id="breadcrumb" class="breadcrumb hidden" style="margin-top:10px"></div>
+    </div>
+    <div id="gMount" class="svg-wrap hidden" style="padding:10px"></div>
+    <div id="gEmpty" class="card empty" style="display:block">在上方输入焦点符号后点击「渲染邻域图」。左列=调用者，中间=焦点，右列=被调用者；点击任意节点可将其设为新焦点继续浏览。</div>
+  </div>
+
+  <!-- ============ 文件 ============ -->
+  <div class="panel" id="tab-files">
+    <div class="card">
+      <div class="search-bar">
+        <input type="text" id="fq" placeholder="按路径/语言过滤文件，如 graph.go 或 javascript">
+        <span class="muted" id="fileMeta" style="align-self:center;font-size:12.5px"></span>
+      </div>
+      <table>
+        <thead><tr><th>路径</th><th>语言</th><th style="text-align:right">行数</th><th style="text-align:right">符号</th><th>导入</th></tr></thead>
+        <tbody id="fileBody"></tbody>
+      </table>
+    </div>
+    <div class="card hidden" id="fileSymbolsCard">
+      <h3 id="fileSymbolsTitle" style="color:var(--muted);font-size:13px;margin-bottom:10px"></h3>
+      <table><thead><tr><th>符号</th><th>类型</th><th>行</th><th>作用域</th><th>导出</th></tr></thead><tbody id="fileSymbolsBody"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ============ 统计 ============ -->
+  <div class="panel" id="tab-stats">
+    <div class="stats-cards" id="statCards"></div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap">
+      <div class="card" style="flex:1;min-width:300px">
+        <h3>符号类型分布 (byKind)</h3>
+        <div id="kindBars"></div>
+      </div>
+      <div class="card" style="flex:1;min-width:300px">
+        <h3>语言分布 (perLanguage)</h3>
+        <div id="langBars"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Top 导入</h3>
+      <ul class="imports" id="topImports"></ul>
+    </div>
+  </div>
+
+</main>
+
+<footer>codesage · 单二进制代码库知识图谱 · 数据来源于当前快照目录，重新索引后自动刷新</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const KIND_ZH = {func:"函数",method:"方法",struct:"结构体",class:"类",interface:"接口",enum:"枚举",const:"常量",import:"导入",package:"包",var:"变量",field:"字段",macro:"宏",type:"类型"};
+
+async function api(path, opts){
+  const r = await fetch(path, opts);
+  if(!r.ok){
+    let msg = "HTTP " + r.status;
+    try{ const j = await r.json(); if(j.error) msg = j.error; }catch(e){}
+    throw new Error(msg);
+  }
+  return r.json();
+}
+function toast(msg, ms=2600){
+  const t = $("#toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(()=>{ t.style.display = "none"; }, ms);
+}
+async function wrap(fn){
+  try{ await fn(); }catch(e){ toast("出错了: " + e.message); }
+}
+function kindSpan(k){
+  const c = (k||"var").toLowerCase();
+  return `<span class="kind ${c}">${esc(KIND_ZH[c] || k)}</span>`;
+}
+
+/* ---------- 顶栏 ---------- */
+async function refreshMeta(){
+  try{
+    const h = await api("/v1/health");
+    const ok = h.status === "ok";
+    const b = $("#health");
+    b.textContent = ok ? "● 在线" : "○ 离线";
+    b.className = "badge " + (ok ? "ok" : "warn");
+    $("#symCount").textContent = h.symbols;
+  }catch(e){
+    const b = $("#health"); b.textContent = "○ 离线"; b.className = "badge warn";
+  }
+  try{
+    const f = await api("/v1/files?per=1");
+    $("#fileCount").textContent = f.total;
+  }catch(e){}
+  try{
+    const v = await api("/v1/version");
+    $("#vers").textContent = v.version;
+  }catch(e){}
+}
+
+/* ---------- Tab ---------- */
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + t.dataset.tab));
+  if(t.dataset.tab === "files" && !window._filesLoaded) loadFiles();
+  if(t.dataset.tab === "stats") loadStats();
+}));
+
+/* ---------- 搜索 ---------- */
+$("#searchBtn").addEventListener("click", () => wrap(doSearch));
+$("#q").addEventListener("keydown", e => { if(e.key === "Enter") wrap(doSearch); });
+
+async function doSearch(){
+  const q = $("#q").value.trim();
+  if(!q) return;
+  const res = await api("/v1/query?q=" + encodeURIComponent(q) + "&limit=50");
+  $("#searchMeta").textContent = `${res.hits.length} 条结果，用时 ${Math.round(parseFloat(res.duration||"0")*1000)}ms`;
+  const body = $("#resultBody"); body.innerHTML = "";
+  if(res.hits.length === 0){
+    $("#resultCard").classList.remove("hidden");
+    body.innerHTML = '<tr><td colspan="7" class="empty">没有匹配的符号 — 试试更短的前缀、CamelCase（如 "addsym"）或换个关键词</td></tr>';
+    return;
+  }
+  res.hits.forEach((h, i) => {
+    const tr = document.createElement("tr");
+    tr.className = "clickable";
+    tr.innerHTML = `<td class="muted">${i+1}</td><td class="mono"><b>${esc(h.name)}</b></td>
+      <td>${kindSpan(h.kind)}</td><td>${esc(h.lang||"")}</td>
+      <td class="mono muted">${esc(h.file)}:${h.line}</td><td>${esc(h.why||"")}</td>
+      <td class="score" style="text-align:right">${Number(h.score).toFixed(2)}</td>`;
+    tr.addEventListener("click", () => wrap(() => loadSymbol(h, q)));
+    body.appendChild(tr);
+  });
+  $("#resultCard").classList.remove("hidden");
+}
+
+async function loadSymbol(h, searchTerm){
+  const detail = $("#detailCard");
+  detail.classList.remove("hidden");
+  $("#dName").textContent = h.name;
+  $("#dKind").innerHTML = kindSpan(h.kind);
+  $("#dLang").textContent = h.lang || "";
+  $("#dLoc").textContent = `${h.file}:${h.line}`;
+  const docEl = $("#dDoc");
+  if(h.name){ try{
+    const sym = await api("/v1/symbol/" + encodeURIComponent(h.name));
+    const full = sym.symbols.find(s => s.ID === h.id) || sym.symbols[0];
+    if(full){
+      const grid = $("#dGrid"); grid.innerHTML = "";
+      const kv = (k, v) => `<div class="kv"><div class="k">${k}</div><div class="v mono">${esc(v||"—")}</div></div>`;
+      grid.innerHTML = kv("ID", full.ID) + kv("作用域", full.Scope) + kv("导出", full.Exported ? "是" : "否") +
+        kv("行号", full.Line) + kv("列号", full.Col) + kv("结束行", full.EndLine);
+      if(full.Doc){ docEl.textContent = full.Doc; docEl.classList.remove("hidden"); } else docEl.classList.add("hidden");
+    }
+  }catch(e){} }
+  $("#toGraphBtn").onclick = () => {
+    document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x.dataset.tab === "graph"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "tab-graph"));
+    $("#gq").value = h.id;
+    wrap(runGraph);
+  };
+
+  // callers / callees（深度2）
+  let any = false;
+  try{
+    const c = await api("/v1/graph/" + encodeURIComponent(h.id) + "/callers?depth=2");
+    renderSideList("dCallers", c.callers || [], true); if((c.callers||[]).length) any = true;
+  }catch(e){}
+  try{
+    const c = await api("/v1/graph/" + encodeURIComponent(h.id) + "/callees?depth=2");
+    renderSideList("dCallees", c.callees || [], false); if((c.callees||[]).length) any = true;
+  }catch(e){}
+  $("#dEmpty").classList.toggle("hidden", any);
+  detail.scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+function renderSideList(id, list, isCallers){
+  const body = document.querySelector("#" + id + " tbody");
+  body.innerHTML = "";
+  if(list.length === 0){
+    body.innerHTML = `<tr><td class="empty">无记录</td></tr>`; return;
+  }
+  const head = (list.length > 50) ? list.slice(0, 50) : list;
+  head.forEach(s => {
+    const tr = document.createElement("tr");
+    tr.className = "clickable";
+    tr.innerHTML = `<td><span class="mono">${esc(s.Name)}</span> ${kindSpan(s.Kind)} <span class="muted mono">${esc(s.File)}:${s.Line}</span></td>`;
+    tr.addEventListener("click", () => wrap(() => loadSymbol(s, s.Name)));
+    body.appendChild(tr);
+  });
+  if(list.length > 50) body.insertAdjacentHTML("beforeend", `<tr><td class="empty">… 共 ${list.length} 项，仅显示前 50</td></tr>`);
+}
+
+/* ---------- 邻域图 ---------- */
+$("#gRect").innerHTML = `<option value="both">双向</option><option value="callers">只看调用者</option><option value="callees">只看被调用者</option>`;
+$("#gDepth").addEventListener("input", e => { $("#gDepthLabel").textContent = e.target.value; });
+$("#graphBtn").addEventListener("click", () => wrap(runGraph));
+$("#gq").addEventListener("keydown", e => { if(e.key === "Enter") wrap(runGraph); });
+
+const db = { nodes:{}, edges:[] };   // 焦点历史
+let focusId = null;
+
+async function runGraph(){
+  const q = $("#gq").value.trim();
+  if(!q) return;
+  await buildNeighborhood(q);
+}
+
+async function buildNeighborhood(idOrName, fromId){
+  focusId = null;
+  db.nodes = {}; db.edges = [];
+  const depth = parseInt($("#gDepth").value, 10);
+  const dirs = [];
+  const rect = $("#gRect").value;
+  if(rect === "callers" || rect === "both") dirs.push("callers");
+  if(rect === "callees" || rect === "both") dirs.push("callees");
+
+  let focus = { ID: idOrName, Name: idOrName };
+  try{
+    const qres = await api("/v1/graph/" + encodeURIComponent(idOrName) + "/callers?depth=1");
+    if(qres && qres.name && (qres.callers || []).length >= 0){
+      // resolve focus via /v1/symbol
+      const name = String(idOrName).split("|").pop();
+      try{
+        const sym = await api("/v1/symbol/" + encodeURIComponent(name));
+        if(sym.symbols && sym.symbols.length){
+          const hit = sym.symbols.find(s => s.ID === idOrName) || sym.symbols[0];
+          focus = hit;
+        }
+      }catch(e){}
+      focusId = focus.ID;
+      db.nodes[focus.ID] = focus;
+      for(const d of dirs){
+        try{
+          const r = await api("/v1/graph/" + encodeURIComponent(idOrName) + "/" + d + "?depth=" + depth);
+          const list = r[d] || [];
+          list.forEach(n => {
+            if(!db.nodes[n.ID]) db.nodes[n.ID] = n;
+            if(d === "callers") db.edges.push({from:n.ID, to:focus.ID});
+            else db.edges.push({from:focus.ID, to:n.ID});
+          });
+        }catch(e){}
+      }
+    }
+  }catch(e){}
+
+  if(Object.keys(db.nodes).length === 0){
+    $("#gEmpty").classList.remove("hidden");
+    $("#gMount").classList.add("hidden");
+    return;
+  }
+  $("#gEmpty").classList.add("hidden");
+  const mount = $("#gMount");
+  mount.classList.remove("hidden");
+  mount.innerHTML = "";
+  renderNeighborhood(mount, db.nodes, db.edges, focusId, fromId || null);
+}
+
+function renderNeighborhood(mount, nodes, edges, fid){
+  const N = Object.values(nodes);
+  const W = 170, H = 34, GX = 90, GY = 10, PAD = 14;
+  const left = edges.filter(e => e.to === fid), right = edges.filter(e => e.from === fid);
+  const cols = [ {label:"调用者", items:left}, {label:"焦点", items:[nodes[fid]]}, {label:"被调用者", items:right} ];
+  const colW = W + 30;
+  const colX = c => PAD + c * colW;
+  const rows = Math.max(1, ...cols.map(c => c.items.length));
+  const totalW = PAD*2 + colW*3;
+  const totalH = PAD*2 + rows*H + (rows-1)*GY;
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("width", totalW); svg.setAttribute("height", totalH);
+  svg.style.minWidth = totalW + "px";
+
+  // edges
+  const edges_seen = {};
+  edges.forEach(e => {
+    const key = e.from+"→"+e.to;
+    if(edges_seen[key]) return; edges_seen[key] = true;
+    const f = nodes[e.from], t = nodes[e.to];
+    if(!f || !t) return;
+    const cf = findCol(cols, e.from), ct = findCol(cols, e.to);
+    const fy = rowY(cf, f, cols), ty = rowY(ct, t, cols);
+    const x1 = colX(cf) + W, y1 = fy + H/2;
+    const x2 = colX(ct), y2 = ty + H/2;
+    const path = document.createElementNS(svgNS, "path");
+    path.setAttribute("class", "edge");
+    path.setAttribute("d", `M ${x1} ${y1} C ${x1 + 40} ${y1}, ${x2 - 40} ${y2}, ${x2} ${y2}`);
+    svg.appendChild(path);
+  });
+
+  cols.forEach((c, ci) => {
+    if(c.items.length === 0){
+      const t = document.createElementNS(svgNS, "text");
+      t.setAttribute("x", colX(ci)); t.setAttribute("y", PAD/2 + 8);
+      t.setAttribute("fill", "#8b949e");
+      t.textContent = c.label + "（无）";
+      svg.appendChild(t);
+    }
+    c.items.forEach((n, ri) => {
+      const x = colX(ci), y = PAD + ri*(H+GY);
+      const g = document.createElementNS(svgNS, "g");
+      const r = document.createElementNS(svgNS, "rect");
+      r.setAttribute("x", x); r.setAttribute("y", y); r.setAttribute("width", W); r.setAttribute("height", H);
+      r.setAttribute("class", "node-rect" + (n.ID === fid ? " focus" : ""));
+      g.appendChild(r);
+      const label = n.Name.length > 16 ? n.Name.slice(0,15)+"…" : n.Name;
+      const t = document.createElementNS(svgNS, "text");
+      t.setAttribute("x", x + W/2); t.setAttribute("y", y + H/2 + 4);
+      t.setAttribute("text-anchor", "middle"); t.setAttribute("fill", "#e6edf3");
+      t.textContent = label;
+      g.appendChild(t);
+      const t2 = document.createElementNS(svgNS, "text");
+      t2.setAttribute("x", x + W/2); t2.setAttribute("y", y + H + 9);
+      t2.setAttribute("text-anchor", "middle"); t2.setAttribute("fill", "#8b949e");
+      t2.setAttribute("font-size", "9.5px");
+      t2.textContent = (KIND_ZH[n.Kind]||n.Kind);
+      g.appendChild(t2);
+      g.style.cursor = "pointer";
+      g.addEventListener("click", () => {
+        if(n.ID === fid) return;
+        $("#gq").value = n.ID;
+        db.prev = fid;
+        // breadcrumb
+        const bc = $("#breadcrumb"); bc.classList.remove("hidden");
+        bc.innerHTML = "";
+        const btn = document.createElement("span");
+        btn.className = "crumb"; btn.textContent = "← 返回上一级";
+        btn.addEventListener("click", () => { $("#gq").value = db.prev; wrap(runGraph); });
+        bc.appendChild(btn);
+        wrap(runGraph);
+      });
+      svg.appendChild(g);
+    });
+  });
+
+  mount.appendChild(svg);
+}
+function findCol(cols, id){
+  for(let i=0;i<cols.length;i++) if(cols[i].items.some(n => n.ID === id)) return i;
+  return 0;
+}
+function rowY(col, node, cols){
+  const idx = col.items.indexOf(node);
+  return (idx < 0 ? 0 : idx) * (34 + 10);
+}
+
+/* ---------- 文件 ---------- */
+let _filesAll = [];
+let _filesLoaded = false;
+async function loadFiles(){
+  try{ await wrap(async () => {
+    const res = await api("/v1/files?per=1000");
+    _filesAll = res.files || [];
+    _filesLoaded = true;
+    $("#fileMeta").textContent = `共 ${res.total} 个文件`;
+    renderFiles();
+  }); }catch(e){}
+}
+$("#fq").addEventListener("input", renderFiles);
+function renderFiles(){
+  const q = $("#fq").value.trim().toLowerCase();
+  const list = _filesAll.filter(f => !q ||
+    f.Path.toLowerCase().includes(q) || (f.Lang||"").toLowerCase().includes(q));
+  const body = $("#fileBody"); body.innerHTML = "";
+  if(list.length === 0){ body.innerHTML = '<tr><td colspan="5" class="empty">无匹配文件</td></tr>'; return; }
+  list.slice(0, 500).forEach(f => {
+    const tr = document.createElement("tr");
+    tr.className = "clickable";
+    tr.innerHTML = `<td class="mono">${esc(f.Path)}</td><td><span class="lang-pill">${esc(f.Lang||"")}</span></td>
+      <td style="text-align:right">${f.Lines}</td><td style="text-align:right">${f.Symbols}</td>
+      <td class="mono muted" style="white-space:normal">${esc((f.Imports||[]).slice(0,4).join(", "))}</td>`;
+    tr.addEventListener("click", () => wrap(() => openFile(f.Path)));
+    body.appendChild(tr);
+  });
+  if(list.length > 500) body.insertAdjacentHTML("beforeend", `<tr><td colspan="5" class="empty">… 共 ${list.length} 个文件，仅显示前 500</td></tr>`);
+}
+async function openFile(path){
+  const res = await api("/v1/file/" + encodeURI(path));
+  $("#fileSymbolsTitle").textContent = `${path} — ${res.count} 个符号`;
+  const body = $("#fileSymbolsBody"); body.innerHTML = "";
+  (res.symbols||[]).forEach(s => {
+    const tr = document.createElement("tr");
+    tr.className = "clickable";
+    tr.innerHTML = `<td class="mono"><b>${esc(s.Name)}</b></td><td>${kindSpan(s.Kind)}</td>
+      <td>${s.Line}</td><td class="muted mono">${esc(s.Scope||"")}</td><td>${s.Exported ? "是" : "否"}</td>`;
+    tr.addEventListener("click", () => wrap(() => {
+      $("#gq").value = s.ID; runGraph();
+    }));
+    body.appendChild(tr);
+  });
+  $("#fileSymbolsCard").classList.remove("hidden");
+  $("#fileSymbolsCard").scrollIntoView({behavior:"smooth"});
+}
+
+/* ---------- 统计 ---------- */
+async function loadStats(){
+  toast("统计加载中…", 800);
+  const st = await api("/v1/stats");
+  const cards = $("#statCards"); cards.innerHTML = "";
+  const mk = (num, lbl) => `<div class="stat-card"><div class="num">${num}</div><div class="lbl">${lbl}</div></div>`;
+  cards.innerHTML = mk(st.files, "文件") + mk(st.symbols, "符号") + mk(st.exported, "导出符号") +
+    mk(st.directories, "目录") + mk((Object.keys(st.perLanguage||{})).length, "语言") + mk(st.bytes, "字节");
+  // byKind bars
+  const kb = $("#kindBars"); kb.innerHTML = "";
+  const byKind = st.byKind || {};
+  const kinds = Object.keys(byKind).sort((a,b) => byKind[b]-byKind[a]);
+  const maxK = Math.max(1, ...Object.values(byKind));
+  kinds.forEach(k => {
+    const pct = Math.round(byKind[k]/maxK*100);
+    const row = document.createElement("div");
+    row.className = "bar-row";
+    row.innerHTML = `<span class="label">${esc(KIND_ZH[k]||k)}</span><div class="track"><div class="fill" style="width:${pct}%"></div></div><span class="val">${byKind[k]}</span>`;
+    kb.appendChild(row);
+  });
+  // per-language bars
+  const lb = $("#langBars"); lb.innerHTML = "";
+  const langs = st.perLanguage || {};
+  const langK = Object.keys(langs);
+  if(langK.length === 0){ lb.innerHTML = '<div class="empty">无语言数据</div>'; }
+  else{
+    const mc = Math.max(1, ...Object.values(langs));
+    langK.forEach(l => {
+      const row = document.createElement("div");
+      row.className = "bar-row";
+      row.innerHTML = `<span class="label">${esc(l)}</span><div class="track"><div class="fill" style="width:${Math.round(langs[l]/mc*100)}%"></div></div><span class="val">${langs[l]}</span>`;
+      lb.appendChild(row);
+    });
+  }
+  // top imports
+  const ti = $("#topImports"); ti.innerHTML = "";
+  (st.topImports||[]).slice(0, 40).forEach(im => {
+    ti.insertAdjacentHTML("beforeend", `<li>${esc(im.name)}<span class="cnt">${im.count}</span></li>`);
+  });
+}
+
+/* ---------- 重新索引 ---------- */
+$("#reindexBtn").addEventListener("click", async () => {
+  const btn = $("#reindexBtn"); btn.disabled = true; btn.innerHTML = "索引中 <span id='spin'></span>";
+  try{
+    await api("/v1/index", {method:"POST", headers:{"Content-Type":"application/json"}, body:'{"root":""}'});
+    for(let i=0;i<120;i++){
+      await new Promise(r => setTimeout(r, 400));
+      const j = await api("/v1/jobs");
+      const jobs = j.jobs || [];
+      const last = jobs[jobs.length-1];
+      if(last && last.status === "done"){ toast(`索引完成：${last.files} 个文件 · ${last.symbols} 个符号`); break; }
+      if(last && last.status === "failed"){ toast("索引失败：" + (last.error||"")); break; }
+    }
+    refreshMeta();
+  }catch(e){ toast("索引失败: " + e.message); }
+  btn.disabled = false; btn.innerHTML = "↻ 重新索引";
+});
+
+/* ---------- SSE 实时事件 ---------- */
+try{
+  const es = new EventSource("/v1/events");
+  es.onmessage = e => {
+    try{ const j = JSON.parse(e.data);
+      if(j.type === "done" || j.type === "change"){ refreshMeta(); }
+    }catch(err){}
+  };
+  es.onerror = () => { try{ es.close(); }catch(err){} };
+}catch(e){}
+
+refreshMeta();
+$("#q").focus();
+</script>
+</body>
+</html>

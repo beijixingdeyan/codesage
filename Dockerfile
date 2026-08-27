@@ -1,5 +1,7 @@
-# syntax=docker/dockerfile:1
 # codesage — multi-stage build producing a scratch image < 20MB.
+# Note: no "# syntax=docker/dockerfile:1" directive on purpose — the classic
+# frontend is used so builds work without fetching the remote dockerfile
+# frontend image (registry-restricted environments, mirrors, air-gaps).
 
 FROM golang:1.27.0-alpine AS build
 

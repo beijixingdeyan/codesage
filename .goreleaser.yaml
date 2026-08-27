@@ -90,16 +90,16 @@ brews:
     install: |
       bin.install "codesage"
 
-# Scoop manifest - publish to a scoop bucket.
-scoop:
-  repository:
-    owner: codesage
-    name: scoop-bucket
-  commit_author:
-    name: goreleaserbot
-    email: bot@codesage.dev
-  homepage: https://github.com/codesage/codesage
-  description: "Zero-dependency codebase intelligence engine for humans and AI agents."
+# Scoop manifest - publish to a scoop bucket (v2: field is "scoops").
+scoops:
+  - repository:
+      owner: codesage
+      name: scoop-bucket
+    commit_author:
+      name: goreleaserbot
+      email: bot@codesage.dev
+    homepage: https://github.com/codesage/codesage
+    description: "Zero-dependency codebase intelligence engine for humans and AI agents."
 
 release:
   footer: |
